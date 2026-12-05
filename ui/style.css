@@ -794,6 +794,48 @@ a.plain:hover > .row { border-color: var(--blue-soft); background: var(--surface
   color: var(--ink);
 }
 
+/* ── ΕΠΙΤΑΓΕΣ: ημερολόγιο μήνα ──────────────────────────────────────────────── */
+.cal-title { text-align: center; font-weight: 700; font-size: 1.05rem; }
+div[data-testid="stHorizontalBlock"]:has(.cal-title) { flex-wrap: nowrap !important; flex-direction: row !important;
+                                                       align-items: center !important; }
+div[data-testid="stHorizontalBlock"]:has(.cal-title) > div:nth-child(2) { flex: 1 1 auto; min-width: 0; }
+.cal-title span { display: block; font-weight: 500; font-size: .8rem; color: var(--muted); }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin: .4rem 0 .3rem; }
+.cal-wd { text-align: center; font-size: .72rem; font-weight: 700; color: var(--muted); padding: 2px 0; }
+.cal-d { min-height: 74px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+         padding: 4px 5px; overflow: hidden; }
+.cal-out { background: transparent; border-color: transparent; }
+.cal-gone { opacity: .55; }
+.cal-today { border: 2px solid var(--gold); opacity: 1; }
+.cal-n { font-size: .72rem; font-weight: 700; color: var(--muted); }
+.cal-chk { display: block; margin-top: 3px; border-radius: 6px; padding: 2px 4px; font-size: .74rem; font-weight: 700;
+           background: var(--gold-tint, #FAEEDA); color: var(--text); border: 1px solid var(--gold);
+           white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-style: normal; }
+.cal-est { background: transparent; border-style: dashed; font-weight: 600; }
+.cal-past { opacity: .55; }
+.cal-chk .short { display: none; }
+.cal-dots { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; }
+.cal-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: 0 0 auto; }
+.cal-legend { display: flex; flex-wrap: wrap; gap: .9rem; font-size: .75rem; color: var(--muted); margin: .2rem 0 .8rem; }
+.cal-legend .lg { display: inline-block; padding: 0 6px; margin: 0; }
+.cal-list { border-top: 2px solid var(--gold); }
+.cal-day { padding: .45rem 0; border-bottom: 1px solid var(--line-soft); }
+.cal-day-today { background: var(--gold-tint, #FAEEDA); }
+.cal-dl { font-weight: 700; font-size: .85rem; margin-bottom: .2rem; }
+.cal-it { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: .55rem; align-items: center;
+          font-size: .86rem; padding: .15rem 0; }
+.cal-it .cal-dot { width: 10px; height: 10px; }
+.cal-sub { display: block; font-size: .74rem; color: var(--muted); }
+.cal-amt { font-weight: 700; white-space: nowrap; }
+@media (max-width: 640px) {
+  .cal-grid { gap: 2px; }
+  .cal-d { min-height: 50px; padding: 2px 3px; border-radius: 6px; }
+  .cal-chk { font-size: .64rem; padding: 1px 2px; }
+  .cal-chk .full { display: none; }
+  .cal-chk .short { display: inline; }
+  .cal-dot { width: 6px; height: 6px; }
+}
+
 /* ── ΠΑΓΙΑ: πίνακας ανά μήνα (χρώμα ανά κατηγορία, μεγάλη μπάρα κύλισης) ───── */
 .pg-wrap { scrollbar-width: auto; scrollbar-color: var(--gold) var(--surface-alt); padding-bottom: 2px; }
 .pg-wrap::-webkit-scrollbar { height: 18px; }
