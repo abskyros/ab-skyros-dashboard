@@ -457,7 +457,7 @@ def _table_html(rows: list, has_prop: bool, picked: date) -> str:
         '<table class="tbl3">'
         f'<thead>{head1}{head2}</thead>'
         f'<tbody>{"".join(body)}</tbody>'
-        f'<tfoot><tr class="total" style="border-top:2px solid currentColor">{"".join(foot)}</tr></tfoot>'
+        f'<tfoot><tr class="tot-row">{"".join(foot)}</tr></tfoot>'
         '</table>'
         '</div>'
     )

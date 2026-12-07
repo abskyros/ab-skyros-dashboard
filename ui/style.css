@@ -915,6 +915,11 @@ div[data-testid="stHorizontalBlock"]:has(.pg-row) > div:last-child { flex: 0 0 a
 .tbl3 thead th.then2 { color: var(--dim); }
 .tbl3 thead th.day   { text-align: left; }
 
+/* Γραμμή «Σύνολο» στο τέλος πίνακα (ΟΧΙ η κάρτα .total — ίδιο όνομα την έσπαγε στο κινητό) */
+.tbl3 tfoot tr.tot-row td { padding: .55rem .55rem; text-align: right; white-space: nowrap;
+                            border-top: 2px solid var(--ink, currentColor); background: var(--surface-alt); }
+.tbl3 tfoot tr.tot-row td.day { position: sticky; left: 0; z-index: 1; text-align: left; background: var(--surface-alt); }
+
 .tbl3 tbody td {
   padding: .5rem .55rem;
   text-align: right;

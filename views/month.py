@@ -422,6 +422,11 @@ def _forecast_display(forecast: dict) -> None:
             "bad",
         )
 
+    # ── ΧΕΙΡΟΤΕΡΟ / ΚΑΛΥΤΕΡΟ ΣΗΜΕΙΟ του ταμείου σε όλο το διάστημα που διάλεξες ──
+    worst = min(checks, key=lambda ch: ch["balance_after"])
+    best = max(checks, key=lambda ch: ch["balance_after"])
+    _extremes(worst, best)
+
     # Υπόμνημα: εξήγησε πραγματικές vs προβλεπόμενες επιταγές.
     if n_est > 0:
         c.html(
@@ -471,6 +476,14 @@ def _forecast_display(forecast: dict) -> None:
 
         # Οι προβλεπόμενες γραμμές λίγο πιο διάφανες, να ξεχωρίζουν με μια ματιά.
         row_opacity = "opacity:.72;" if is_est else ""
+        # Χειρότερο / καλύτερο σημείο: χρωματιστό φόντο + σήμα (πάντα ευκρινές).
+        tag = ""
+        if ch is worst:
+            row_opacity = "background:rgba(220,38,38,.10);border-left:4px solid var(--neg);padding-left:.5rem;"
+            tag = "<span style='font-size:.72rem;font-weight:700;color:var(--neg);white-space:nowrap'>▼ χειρότερο</span>"
+        elif ch is best:
+            row_opacity = "background:rgba(22,163,74,.10);border-left:4px solid var(--pos);padding-left:.5rem;"
+            tag = "<span style='font-size:.72rem;font-weight:700;color:var(--pos);white-space:nowrap'>▲ καλύτερο</span>"
 
         lines.append(
             f"<div style='display:flex;align-items:center;gap:.6rem;padding:.45rem 0;"
@@ -479,13 +492,38 @@ def _forecast_display(forecast: dict) -> None:
             f"<span style='min-width:64px;font-weight:600'>{ch['date']:%d/%m}</span>"
             f"<span style='min-width:140px'>{label}</span>"
             f"<span style='flex:1'>{sales_part}</span>"
-            f"<span style='font-weight:700;color:{color}'>{after}</span>"
+            f"<span style='font-weight:700;color:{color}'>{after}</span>{tag}"
             f"</div>"
         )
 
     c.html(
         "<div style='margin-top:.6rem;font-size:.85rem'>" + "".join(lines) + "</div>"
     )
+
+
+def _extremes(worst: dict, best: dict) -> None:
+    """Δύο κάρτες: πού πέφτει πιο χαμηλά και πού ανεβαίνει πιο ψηλά το ταμείο (μετά από
+    επιταγή ή πάγιο), μέσα στο διάστημα που διάλεξες στο «Πόσο μπροστά»."""
+    def what(ch: dict) -> str:
+        if ch.get("kind") == "fixed":
+            return f"μετά το {ch.get('name', 'πάγιο')} {c.eur(ch['amount'])}"
+        return f"μετά την {'~' if ch.get('estimated') else ''}επιταγή {c.eur(ch['amount'])}"
+
+    def card(title: str, ch: dict, tone: str, bg: str) -> str:
+        v = ch["balance_after"]
+        col = "var(--neg)" if v < 0 else ("var(--pos)" if tone == "best" else "var(--ink)")
+        return (f"<div style='flex:1 1 220px;border:1px solid var(--line);border-left:5px solid "
+                f"{'var(--neg)' if tone == 'worst' else 'var(--pos)'};border-radius:10px;padding:.6rem .8rem;"
+                f"background:{bg}'>"
+                f"<div style='font-size:.75rem;font-weight:700;color:var(--muted);text-transform:uppercase;"
+                f"letter-spacing:.04em'>{title}</div>"
+                f"<div style='font-size:1.35rem;font-weight:800;color:{col}'>{c.eur(v)}</div>"
+                f"<div style='font-size:.8rem;color:var(--muted)'>{ch['date']:%d/%m/%Y} · {what(ch)}</div></div>")
+
+    c.html("<div style='display:flex;gap:.6rem;flex-wrap:wrap;margin:.5rem 0 .3rem'>"
+           + card("▼ Χειρότερο σημείο", worst, "worst", "rgba(220,38,38,.07)")
+           + card("▲ Καλύτερο σημείο", best, "best", "rgba(22,163,74,.07)")
+           + "</div>")
 
 
 # ══════════════════════════════════════════════════════════════════════════════
