@@ -439,8 +439,16 @@ def _forecast_display(forecast: dict) -> None:
 
     # Αναλυτικά: μία γραμμή ανά υποχρέωση, με το τρέχον προβλεπόμενο υπόλοιπο.
     # ΧΡΟΝΟΛΟΓΙΚΑ — από σήμερα (πάνω) προς το τέλος του διαστήματος (κάτω).
-    lines = []
-    for ch in checks:
+    lines = []                       # γραμμές HTML που περιμένουν να γραφτούν
+    editable = bool(forecast.get("editable"))
+
+    def flush():
+        if lines:
+            c.html("<div style='font-size:.85rem'>" + "".join(lines) + "</div>")
+            lines.clear()
+
+    c.spacer(0.3)
+    for i, ch in enumerate(checks):
         if ch["covered"]:
             dot = "🟢"
             after = f"μένουν {c.eur(ch['balance_after'])}"
@@ -493,20 +501,53 @@ def _forecast_display(forecast: dict) -> None:
             row_opacity = "background:rgba(22,163,74,.10);border-left:4px solid var(--pos);padding-left:.5rem;"
             tag = "<span style='font-size:.72rem;font-weight:700;color:var(--pos);white-space:nowrap'>▲ καλύτερο</span>"
 
-        lines.append(
-            f"<div style='display:flex;align-items:center;gap:.6rem;padding:.45rem 0;"
+        row = (
+            f"<div class='fc-row' style='display:flex;align-items:center;gap:.6rem;padding:.45rem 0;"
             f"border-bottom:1px solid var(--line-soft);{row_opacity}'>"
             f"<span style='font-size:.9rem'>{dot}</span>"
             f"<span style='min-width:64px;font-weight:600'>{ch['date']:%d/%m}</span>"
             f"<span style='min-width:140px'>{label}</span>"
-            f"<span style='flex:1'>{sales_part}</span>"
+            f"<span class='fc-sales' style='flex:1'>{sales_part}</span>"
             f"<span style='font-weight:700;color:{color}'>{after}</span>{tag}"
             f"</div>"
         )
+        # ✎ ΠΑΝΩ ΣΤΗ ΓΡΑΜΜΗ — μόνο στις ΜΗ επιβεβαιωμένες (~) και μόνο στη σελίδα «Πρόβλεψη».
+        if editable and is_est and ch.get("adj_key") and not ch.get("auto_skip"):
+            flush()
+            with st.container(horizontal=True, vertical_alignment="center", gap="small"):
+                c.html("<div style='font-size:.85rem'>" + row + "</div>")
+                with st.popover("✎", help="Διόρθωση αυτής της εκτίμησης"):
+                    _edit_estimate(ch, i)
+        else:
+            lines.append(row)
+    flush()
 
-    c.html(
-        "<div style='margin-top:.6rem;font-size:.85rem'>" + "".join(lines) + "</div>"
-    )
+
+def _edit_estimate(ch: dict, i: int) -> None:
+    """Διόρθωση ΜΙΑΣ εκτίμησης (popover της γραμμής): νέο ποσό · αφαίρεση · αναίρεση."""
+    from core.sheets import load_forecast_adj, save_forecast_adj
+
+    key = ch["adj_key"]
+    name = "~επιταγή" if ch.get("kind") == "check" else ch.get("name", "πάγιο")
+    orig = float(ch.get("orig_amount", ch["amount"]))
+    label = f"{ch['date']:%d/%m/%Y} · {name} · {c.eur(orig)}"
+    st.markdown(f"**{name}**  \n{ch['date']:%d/%m/%Y} · εκτίμηση {c.eur(orig)}")
+    new = st.number_input("Σωστό ποσό (€)", min_value=0.0, step=100.0, format="%.2f",
+                          value=float(ch["amount"]), key=f"fc_new_{i}_{key}")
+    adj = load_forecast_adj()
+    if st.button("Αποθήκευση", key=f"fc_save_{i}_{key}", type="primary", width="stretch"):
+        adj[key] = {"amount": float(new), "label": label, "orig": orig}
+        save_forecast_adj(adj)
+        st.rerun()
+    if st.button("Αφαίρεση από την πρόβλεψη", key=f"fc_del_{i}_{key}", width="stretch",
+                 help="Π.χ. ο λογαριασμός ήρθε νωρίτερα — δεν μετράει"):
+        adj[key] = {"amount": 0.0, "label": label, "orig": orig}
+        save_forecast_adj(adj)
+        st.rerun()
+    if key in adj and st.button("Αναίρεση διόρθωσης", key=f"fc_undo_{i}_{key}", width="stretch"):
+        adj.pop(key, None)
+        save_forecast_adj(adj)
+        st.rerun()
 
 
 def _extremes(worst: dict, best: dict) -> None:

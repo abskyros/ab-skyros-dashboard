@@ -1623,3 +1623,18 @@ button[data-testid="stBaseButton-primary"]:active {
   }
 }
 
+
+/* ── ΠΡΟΒΛΕΨΗ: γραμμή + «✎» πάντα δίπλα-δίπλα (και στο κινητό) ─────────────── */
+div[data-testid="stHorizontalBlock"]:has(.fc-row) { flex-wrap: nowrap !important; flex-direction: row !important;
+                                                    align-items: center !important; gap: .3rem !important; }
+div[data-testid="stHorizontalBlock"]:has(.fc-row) > div:first-child { flex: 1 1 auto; min-width: 0; }
+div[data-testid="stHorizontalBlock"]:has(.fc-row) > div:last-child { flex: 0 0 auto; }
+div[data-testid="stHorizontalBlock"]:has(.fc-row) button { padding: .1rem .55rem; min-height: 0; }
+@media (max-width: 640px) {
+  .fc-row { gap: .35rem !important; overflow: hidden; }
+  .fc-row > span { min-width: 0 !important; }
+  .fc-row > span:nth-child(2) { flex: 0 0 auto; }
+  .fc-row > span:nth-child(3) { flex: 1 1 auto; }
+  .fc-row .fc-sales { display: none; }
+  .fc-row > span:last-child, .fc-row > span:nth-last-child(2) { flex: 0 0 auto; text-align: right; }
+}
