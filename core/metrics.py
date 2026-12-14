@@ -1011,6 +1011,24 @@ def is_auto_pagio(name: str) -> bool:
     return bool(_AUTO_PAGIA_RE.search(norm_greek(name)))
 
 
+def _came_early(k: pd.DataFrame, is_provider: bool, y: int, m: int, when: date) -> date | None:
+    """
+    ΠΑΡΟΧΟΣ με λογαριασμό που ήρθε ΝΩΡΙΤΕΡΑ (π.χ. ρεύμα: ο λογαριασμός του Ιανουαρίου
+    ήρθε με λήξη 31/12): ο ΠΡΟΗΓΟΥΜΕΝΟΣ μήνας έχει ≥2 λογαριασμούς και ο τελευταίος
+    λήγει έως 45 μέρες πριν από την εκτίμηση (και ο μήνας της εκτίμησης δεν έχει δικό
+    του λογαριασμό) → η εκτίμηση ΔΕΝ μετράει (θα ήταν διπλό).
+    → η λήξη του λογαριασμού που ήρθε νωρίτερα, ή None.
+    """
+    if not is_provider:
+        return None
+    py, pm = _shift_months(y, m, -1)
+    prev = k[k["pd"].map(lambda x: (x.year, x.month) == (py, pm))]
+    if prev["pd"].nunique() < 2:
+        return None
+    last = max(prev["pd"])
+    return last if 0 < (when - last).days <= 45 else None
+
+
 def pagia_events(df: pd.DataFrame, today: date, until: date) -> list[dict]:
     """
     Οι πληρωμές παγίων από σήμερα ως το `until`, ανά είδος και μήνα πληρωμής:
@@ -1032,6 +1050,8 @@ def pagia_events(df: pd.DataFrame, today: date, until: date) -> list[dict]:
     paid = d["paid"].astype(bool) if "paid" in d.columns else pd.Series(False, index=d.index)
     # Πάροχοι σε παύση (άλλαξες πάροχο): ΟΧΙ εκτιμήσεις για το μέλλον.
     stop = set(d.loc[d["no_project"].astype(bool), "kind"]) if "no_project" in d.columns else set()
+    # Πάροχοι (ρεύμα, τηλέφωνο…): λογαριασμός που ήρθε ΝΩΡΙΤΕΡΑ καλύπτει την εκτίμηση.
+    provs = set(d.loc[d["is_provider"].astype(bool), "kind"]) if "is_provider" in d.columns else set()
     out = []
     for kind in sorted(d["kind"].unique()):
         k = d[d["kind"] == kind].sort_values("pd")
@@ -1060,8 +1080,13 @@ def pagia_events(df: pd.DataFrame, today: date, until: date) -> list[dict]:
                     day = min(day, calendar.monthrange(y, m)[1])
                     when = date(y, m, day)
                     if today <= when <= until:
-                        out.append({"date": when, "amount": amount,
-                                    "name": f"{kind} ({tag})", "estimated": True})
+                        ev = {"date": when, "amount": amount, "name": f"{kind} ({tag})",
+                              "estimated": True, "adj_key": f"P|{kind}|{y:04d}-{m:02d}"}
+                        early = _came_early(k, kind in provs, y, m, when)
+                        if early:   # ο λογαριασμός αυτού του μήνα ήρθε ήδη, νωρίτερα
+                            ev.update(amount=0.0, auto_skip=True,
+                                      name=f"{kind} (~εκτίμηση — ήρθε νωρίτερα {early:%d/%m})")
+                        out.append(ev)
             y, m = _shift_months(y, m, 1)
     return sorted(out, key=lambda e: e["date"])
 
@@ -1279,7 +1304,8 @@ def cash_forecast(df_checks: pd.DataFrame, df_sales: pd.DataFrame,
                   project_to_year_end: bool = True, until: date | None = None,
                   df_agores: pd.DataFrame | None = None,
                   df_invoices: pd.DataFrame | None = None,
-                  df_pagia: pd.DataFrame | None = None) -> dict:
+                  df_pagia: pd.DataFrame | None = None,
+                  adjust: dict | None = None) -> dict:
     """
     🔮 ΠΡΟΒΛΕΨΗ ΡΕΥΣΤΟΤΗΤΑΣ — θα βγει ο μήνας;
 
@@ -1376,6 +1402,7 @@ def cash_forecast(df_checks: pd.DataFrame, df_sales: pd.DataFrame,
             events.append({
                 "date": pe["date"], "amount": pe["amount"], "period": "",
                 "kind": "fixed", "name": pe["name"], "estimated": pe["estimated"],
+                "adj_key": pe.get("adj_key", ""), "auto_skip": pe.get("auto_skip", False),
             })
         fixed = [f for f in (fixed or []) if not is_auto_pagio(f.get("name", ""))]
 
@@ -1397,6 +1424,20 @@ def cash_forecast(df_checks: pd.DataFrame, df_sales: pd.DataFrame,
             "cash": cash, "checks": [], "first_gap": None,
             "all_covered": True, "based_on_year": today.year - 1,
         }
+
+    # ── ✎ ΔΙΟΡΘΩΣΕΙΣ ΕΚΤΙΜΗΣΕΩΝ (σελίδα «Πρόβλεψη») — ΜΟΝΟ στις μη επιβεβαιωμένες ──
+    # adjust = {κλειδί: {"amount": νέο ποσό (0 = αφαίρεση), "note": …}}.
+    # Κλειδί: «P|είδος|YYYY-MM» (~πάγιο) ή «C|YYYY-MM-DD» (~επιταγή).
+    for ev in events:
+        if not ev.get("estimated"):
+            continue
+        if ev["kind"] == "check" and not ev.get("adj_key"):
+            ev["adj_key"] = f"C|{ev['date']:%Y-%m-%d}"
+        a = (adjust or {}).get(ev.get("adj_key", ""))
+        if a is not None:
+            ev["orig_amount"] = ev["amount"]
+            ev["amount"] = float(a.get("amount") or 0)
+            ev["adjusted"] = True
 
     # Ταξινόμηση χρονικά. Αν ίδια μέρα, οι επιταγές πρώτα, μετά τα πάγια.
     events.sort(key=lambda e: (e["date"], 0 if e["kind"] == "check" else 1))

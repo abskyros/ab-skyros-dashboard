@@ -2055,9 +2055,25 @@ def load_pagia_forecast(today) -> pd.DataFrame:
     if df.empty:
         df["no_project"] = pd.Series(dtype=bool)
         return df
-    stopped = {p["name"] for p in load_providers() if not p["active"]}
+    provs = load_providers()
+    stopped = {p["name"] for p in provs if not p["active"]}
     df["no_project"] = df["kind"].isin(stopped)
+    df["is_provider"] = df["kind"].isin({p["name"] for p in provs})   # «ήρθε νωρίτερα» (metrics)
     return df
+
+
+def load_forecast_adj() -> dict:
+    """✎ Διορθώσεις εκτιμήσεων της Πρόβλεψης: {κλειδί: {amount, note, label, on}} (setting)."""
+    import json
+    try:
+        return json.loads(load_setting("forecast_adj", "") or "{}")
+    except Exception:
+        return {}
+
+
+def save_forecast_adj(adj: dict) -> None:
+    import json
+    save_setting("forecast_adj", json.dumps(adj, ensure_ascii=False))
 
 
 # ══════════════════════════════════════════════════════════════════════════════

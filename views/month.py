@@ -466,6 +466,14 @@ def _forecast_display(forecast: dict) -> None:
             )
         else:
             label = f"επιταγή {c.eur(ch['amount'])}"
+        # ✎ Διορθωμένη εκτίμηση / αυτόματα αφαιρεμένη (λογαριασμός που ήρθε νωρίτερα).
+        if ch.get("adjusted"):
+            was = c.eur(ch.get("orig_amount") or 0)
+            label += ("<br><span style='font-size:.72rem;color:var(--muted)'>✎ "
+                      + (f"αφαιρέθηκε (ήταν {was})" if not ch["amount"] else f"διορθώθηκε (ήταν {was})")
+                      + "</span>")
+        if ch.get("auto_skip") or (ch.get("adjusted") and not ch["amount"]):
+            label = f"<s style='opacity:.6'>{label}</s>"
 
         sales_part = (
             f"<span style='color:var(--dim)'>+{c.eur(ch['sales_until'])} πωλήσεις"
